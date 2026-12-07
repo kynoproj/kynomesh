@@ -37,6 +37,7 @@ import (
 	"github.com/a2aproject/a2a-go/v2/a2aclient/agentcard"
 	"github.com/a2aproject/a2a-go/v2/a2asrv"
 	"github.com/prometheus/client_golang/prometheus"
+	"go.opentelemetry.io/otel"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -47,6 +48,7 @@ import (
 	"github.com/kynoproj/kynomesh/pkg/broker/serverinfo"
 	"github.com/kynoproj/kynomesh/pkg/shared/discovery"
 	"github.com/kynoproj/kynomesh/pkg/shared/logging"
+	"github.com/kynoproj/kynomesh/pkg/shared/telemetry"
 	sharedtls "github.com/kynoproj/kynomesh/pkg/shared/tls"
 	"github.com/kynoproj/kynomesh/pkg/version"
 )
@@ -331,15 +333,47 @@ func Start(port, introspectionPort int) {
 	defer stop()
 
 	ctx = logging.WithLogger(ctx, logger)
+	flushTracing := setupTracing(ctx)
 	stack, err := assembleBroker(ctx, port, introspectionPort)
 	if err != nil {
+		flushTracing()
 		logger.Fatalw("Failed to assemble broker - refusing to start", zap.Error(err))
 	}
 
 	if err := runServeLoop(ctx, stack, port, introspectionPort); err != nil {
+		flushTracing()
 		logger.Fatalw("Broker exited with error", zap.Error(err))
 	}
+	flushTracing()
 	logger.Infow("Broker stopped cleanly")
+}
+
+// tracingFlushTimeout bounds the final span export on shutdown.
+const tracingFlushTimeout = 2 * time.Second
+
+// setupTracing starts OpenTelemetry tracing and returns a func that flushes
+// it. A setup failure is logged and the broker runs untraced.
+func setupTracing(ctx context.Context) func() {
+	logger := logging.FromContext(ctx)
+	shutdown, err := telemetry.Setup(ctx, "kynomesh-broker")
+	if err != nil {
+		logger.Errorw("Failed to set up tracing - continuing without it", zap.Error(err))
+		return func() {}
+	}
+	if telemetry.Enabled() {
+		// Export failures otherwise go to the SDK's default logger.
+		otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
+			logger.Errorw("OpenTelemetry error", zap.Error(err))
+		}))
+		logger.Infow("Tracing enabled")
+	}
+	return func() {
+		flushCtx, cancel := context.WithTimeout(context.Background(), tracingFlushTimeout)
+		defer cancel()
+		if err := shutdown(flushCtx); err != nil {
+			logger.Errorw("Failed to flush traces", zap.Error(err))
+		}
+	}
 }
 
 // runServeLoop runs both TLS listeners until ctx is cancelled or one exits with an error.

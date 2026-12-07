@@ -115,6 +115,7 @@ nav:
       - Validating Webhook: operations/validating-webhook.md
       - operations/controller-configuration.md
       - operations/metrics.md
+      - operations/tracing.md
   - Contributor Guide:
       - development/development.md
       - Specifications:
