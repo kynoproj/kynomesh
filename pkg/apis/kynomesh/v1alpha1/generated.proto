@@ -297,6 +297,11 @@ message AgentDeployTemplate {
   // Template for the AgentDeploy broker container
   // +optional
   optional ContainerTemplate brokerContainer = 3;
+
+  // Template for the agent container of every agent. Values set on an
+  // agent's own container win.
+  // +optional
+  optional ContainerTemplate agentContainer = 4;
 }
 
 // +genclient

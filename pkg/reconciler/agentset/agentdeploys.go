@@ -233,6 +233,9 @@ func applyTemplate(agent *kmv1.AbstractAgentDeploy, tmpl *kmv1.AgentDeployTempla
 		}
 		agent.BrokerContainer.ApplyDefaultsFrom(tmpl.BrokerContainer)
 	}
+	if agent.Container != nil {
+		agent.Container.ApplyDefaultsFrom(tmpl.AgentContainer)
+	}
 }
 
 // needsUpdate compares two AgentDeploy objects to decide whether an Update

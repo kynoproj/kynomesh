@@ -250,4 +250,8 @@ type AgentDeployTemplate struct {
 	// Template for the AgentDeploy broker container
 	// +optional
 	BrokerContainer *ContainerTemplate `json:"brokerContainer,omitempty" protobuf:"bytes,3,opt,name=brokerContainer"`
+	// Template for the agent container of every agent. Values set on an
+	// agent's own container win.
+	// +optional
+	AgentContainer *ContainerTemplate `json:"agentContainer,omitempty" protobuf:"bytes,4,opt,name=agentContainer"`
 }

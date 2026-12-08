@@ -16,9 +16,11 @@ The `.spec.templates.agent` field and all fields directly under it are optional.
 
 `.spec.templates.agent` sets pod-level defaults (`nodeSelector`, `tolerations`,
 `affinity`, `serviceAccountName`, etc.) shared by every agent pod, plus a
-`brokerContainer` template applied to every agent's **broker container**. Any of
+`brokerContainer` template applied to every agent's **broker container** and an
+`agentContainer` template applied to every agent's **agent container**. Any of
 these fields set directly on an individual agent under `spec.agents` override
-the shared default for that agent.
+the shared default for that agent. Env vars and resources merge by name, and the
+agent's own value wins on a collision.
 
 ```yaml
 apiVersion: kynomesh.kyno.sh/v1alpha1
@@ -48,6 +50,14 @@ spec:
         resources:
           limits:
             memory: 500Mi
+      # Agent container of every agent
+      agentContainer:
+        env:
+          - name: MY_AGENT_ENV_NAME
+            value: my-agent-env-value
+        resources:
+          limits:
+            memory: 1Gi
   agents:
     - name: coordinator
       container:

@@ -1120,6 +1120,12 @@ func schema_pkg_apis_kynomesh_v1alpha1_AgentDeployTemplate(ref common.ReferenceC
 							Ref:         ref("github.com/kynoproj/kynomesh/pkg/apis/kynomesh/v1alpha1.ContainerTemplate"),
 						},
 					},
+					"agentContainer": {
+						SchemaProps: spec.SchemaProps{
+							Description: "Template for the agent container of every agent. Values set on an agent's own container win.",
+							Ref:         ref("github.com/kynoproj/kynomesh/pkg/apis/kynomesh/v1alpha1.ContainerTemplate"),
+						},
+					},
 				},
 			},
 		},

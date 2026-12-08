@@ -290,6 +290,11 @@ func (in *AgentDeployTemplate) DeepCopyInto(out *AgentDeployTemplate) {
 		*out = new(ContainerTemplate)
 		(*in).DeepCopyInto(*out)
 	}
+	if in.AgentContainer != nil {
+		in, out := &in.AgentContainer, &out.AgentContainer
+		*out = new(ContainerTemplate)
+		(*in).DeepCopyInto(*out)
+	}
 	return
 }
 
