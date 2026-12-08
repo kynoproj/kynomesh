@@ -23,6 +23,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
+	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/kynoproj/kynomesh/pkg/broker/ratelimit"
 )
@@ -169,19 +170,23 @@ func (c *Metrics) PassthroughSet() transportSet { return c.setFor(TransportPasst
 //     statusRecorder).
 func wrapHTTP(limiter ratelimit.Limiter, set transportSet, h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r, span := startHTTPSpan(r, set.transport)
 		if limiter != nil {
 			release, ok := limiter.Acquire()
 			if !ok {
 				set.rejected.Inc()
 				w.Header().Set("Retry-After", strconv.Itoa(retryAfterSeconds))
 				http.Error(w, "broker at max in-flight capacity", http.StatusTooManyRequests)
+				span.SetAttributes(attribute.Bool(attrRejected, true))
+				endHTTPSpan(span, http.StatusTooManyRequests, 0)
 				return
 			}
 			defer release()
 		}
 		set.inflight.Inc()
 		start := time.Now()
-		rec := newStreamRecorder(w, set.streamMessages)
+		tally := newTallyCounter(set.streamMessages)
+		rec := newStreamRecorder(w, tally)
 		defer func() {
 			set.inflight.Dec()
 			set.requests.Inc()
@@ -190,6 +195,7 @@ func wrapHTTP(limiter ratelimit.Limiter, set transportSet, h http.Handler) http.
 				set.errorCounter(code).Inc()
 			}
 			rec.Flush()
+			endHTTPSpan(span, rec.StatusCode(), tally.n.Load())
 		}()
 		h.ServeHTTP(rec, r)
 	})

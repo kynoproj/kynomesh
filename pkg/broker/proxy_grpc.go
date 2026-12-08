@@ -17,12 +17,14 @@ limitations under the License.
 package broker
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+	"go.opentelemetry.io/otel/attribute"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -66,10 +68,14 @@ func GRPCPassthroughOptions(backendConn *grpc.ClientConn, metrics *Metrics, limi
 	return []grpc.ServerOption{
 		grpc.ForceServerCodec(rawCodec{}),
 		grpc.UnknownServiceHandler(func(_ any, ss grpc.ServerStream) (err error) {
+			ctx, span := startGRPCSpan(ss.Context())
+			tally := newTallyCounter(set.streamMessages)
+			defer func() { endGRPCSpan(span, status.Code(err), tally.n.Load()) }()
 			if limiter != nil {
 				release, ok := limiter.Acquire()
 				if !ok {
 					set.rejected.Inc()
+					span.SetAttributes(attribute.Bool(attrRejected, true))
 					return status.Error(codes.ResourceExhausted, "broker at max in-flight capacity")
 				}
 				defer release()
@@ -84,7 +90,7 @@ func GRPCPassthroughOptions(backendConn *grpc.ClientConn, metrics *Metrics, limi
 					set.errorCounter(code.String()).Inc()
 				}
 			}()
-			err = forwardGRPCStream(backendConn, ss, set.streamMessages)
+			err = forwardGRPCStream(ctx, backendConn, ss, tally)
 			return err
 		}),
 	}
@@ -96,18 +102,13 @@ func GRPCPassthroughOptions(backendConn *grpc.ClientConn, metrics *Metrics, limi
 // per backend→client frame so the broker reports server-produced
 // message volume; nil disables the counting (used by tests that
 // don't care about metrics).
-func forwardGRPCStream(backendConn *grpc.ClientConn, ss grpc.ServerStream, serverMessages prometheus.Counter) error {
-	ctx := ss.Context()
-
+func forwardGRPCStream(ctx context.Context, backendConn *grpc.ClientConn, ss grpc.ServerStream, serverMessages prometheus.Counter) error {
 	method, ok := grpc.Method(ctx)
 	if !ok {
 		return status.Error(13 /*Internal*/, "broker: failed to extract method name from context")
 	}
 
-	outCtx := ctx
-	if inMD, ok := metadata.FromIncomingContext(ctx); ok {
-		outCtx = metadata.NewOutgoingContext(ctx, inMD.Copy())
-	}
+	outCtx := metadata.NewOutgoingContext(ctx, injectGRPC(ctx))
 
 	desc := &grpc.StreamDesc{
 		StreamName:    method,
