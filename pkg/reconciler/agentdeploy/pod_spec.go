@@ -18,11 +18,18 @@ package agentdeploy
 
 import (
 	"strconv"
+	"strings"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
 	kmv1 "github.com/kynoproj/kynomesh/pkg/apis/kynomesh/v1alpha1"
+)
+
+// Standard OpenTelemetry env vars read by the agent and broker SDKs.
+const (
+	envOTelServiceName        = "OTEL_SERVICE_NAME"
+	envOTelResourceAttributes = "OTEL_RESOURCE_ATTRIBUTES"
 )
 
 // buildPodSpec composes the corev1.PodSpec from the AgentDeploy spec.
@@ -34,7 +41,7 @@ func buildPodSpec(ad *kmv1.AgentDeploy, image string, imagePullPolicy corev1.Pul
 		grace = *ad.Spec.TerminationGracePeriodSeconds
 	}
 
-	containers := []corev1.Container{newBrokerContainer(image, imagePullPolicy, encodedAgentDeploy, ad.Spec.BrokerContainer, grace, defaultResources)}
+	containers := []corev1.Container{newBrokerContainer(ad.Name, image, imagePullPolicy, encodedAgentDeploy, ad.Spec.BrokerContainer, grace, defaultResources)}
 	containers = append(containers, ad.Spec.Sidecars...)
 
 	// init-runtime first, then the user's init containers, then agent last:
@@ -115,6 +122,7 @@ func newAgentContainer(ad *kmv1.AgentDeploy) corev1.Container {
 	c.StartupProbe = agentStartupProbe(startupSpec)
 	always := corev1.ContainerRestartPolicyAlways
 	c.RestartPolicy = &always
+	defaultServiceName(&c, ad.Name)
 	return c
 }
 
@@ -222,6 +230,35 @@ func commonEnv(ad *kmv1.AgentDeploy) []corev1.EnvVar {
 	}
 }
 
+// defaultServiceName sets OTEL_SERVICE_NAME on c unless the user already chose
+// a name there, directly or as service.name in OTEL_RESOURCE_ATTRIBUTES, which
+// OTEL_SERVICE_NAME would override. It copies Env so the AgentDeploy spec is
+// not modified.
+func defaultServiceName(c *corev1.Container, name string) {
+	for _, e := range c.Env {
+		if e.Name == envOTelServiceName {
+			return
+		}
+		if e.Name == envOTelResourceAttributes && hasServiceName(e.Value) {
+			return
+		}
+	}
+	env := make([]corev1.EnvVar, 0, len(c.Env)+1)
+	env = append(env, c.Env...)
+	c.Env = append(env, corev1.EnvVar{Name: envOTelServiceName, Value: name})
+}
+
+// hasServiceName reports whether a comma-separated OTEL_RESOURCE_ATTRIBUTES
+// value sets service.name.
+func hasServiceName(attrs string) bool {
+	for _, kv := range strings.Split(attrs, ",") {
+		if strings.HasPrefix(strings.TrimSpace(kv), "service.name=") {
+			return true
+		}
+	}
+	return false
+}
+
 // mergeEnv returns existing with overrides applied: any entry in overrides
 // replaces an entry in existing with the same Name, and anything not already
 // present is appended. overrides wins - used here to guarantee the controller's
@@ -251,7 +288,7 @@ func mergeEnv(existing, overrides []corev1.EnvVar) []corev1.EnvVar {
 }
 
 // newBrokerContainer builds the broker sidecar.
-func newBrokerContainer(image string, pullPolicy corev1.PullPolicy, encodedAgentDeploy string, tmpl *kmv1.ContainerTemplate, graceSeconds int64, defaultResources corev1.ResourceRequirements) corev1.Container {
+func newBrokerContainer(adName, image string, pullPolicy corev1.PullPolicy, encodedAgentDeploy string, tmpl *kmv1.ContainerTemplate, graceSeconds int64, defaultResources corev1.ResourceRequirements) corev1.Container {
 	c := corev1.Container{
 		Name:            kmv1.ContainerNameAgentBroker,
 		Image:           image,
@@ -285,6 +322,7 @@ func newBrokerContainer(image string, pullPolicy corev1.PullPolicy, encodedAgent
 	if tmpl != nil {
 		tmpl.ApplyToContainer(&c)
 	}
+	defaultServiceName(&c, adName+"-broker")
 	kmv1.ApplyDefaultResourcesIfMissing(&c, defaultResources)
 	return c
 }

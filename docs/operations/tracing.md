@@ -49,9 +49,6 @@ spec:
     - name: my-agent
       container:
         image: my-agent:latest
-        env:
-          - name: OTEL_SERVICE_NAME
-            value: my-agent
 ```
 
 Both sides read the standard OpenTelemetry environment variables. These are the
@@ -63,8 +60,17 @@ ones that matter here:
 | `OTEL_EXPORTER_OTLP_PROTOCOL`, `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` | `http/protobuf` (default, port 4318), `http/json`, or `grpc` (port 4317). The traces variable wins. |
 | `OTEL_EXPORTER_OTLP_HEADERS`                                        | Headers sent with each export, such as an auth token.                                               |
 | `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG`                    | Sampling. The default follows the caller's decision and samples new traces.                         |
-| `OTEL_SERVICE_NAME`                                                 | Service name. The broker uses `kynomesh-broker` by default.                                         |
+| `OTEL_SERVICE_NAME`                                                 | Service name. The controller sets a default, see below. Set it in `env` to change it.               |
 | `OTEL_RESOURCE_ATTRIBUTES`                                          | Extra resource attributes.                                                                          |
+
+The controller sets `OTEL_SERVICE_NAME` on the agent and broker containers of
+each agent unless you set it, or set `service.name` in
+`OTEL_RESOURCE_ATTRIBUTES`. For the AgentSet `hello` with agents `a1` and `a2`:
+
+| Container | `a1`              | `a2`              |
+| --------- | ----------------- | ----------------- |
+| agent     | `hello-a1`        | `hello-a2`        |
+| broker    | `hello-a1-broker` | `hello-a2-broker` |
 
 > [!NOTE] Give the endpoint as a full URL. `http://` is sent in plaintext and
 > `https://` uses TLS. With `http/protobuf`, the exporter appends `/v1/traces`
