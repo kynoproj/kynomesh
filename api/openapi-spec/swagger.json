@@ -26388,6 +26388,10 @@
           "description": "The pod's scheduling constraints More info: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/",
           "$ref": "#/definitions/io.k8s.api.core.v1.Affinity"
         },
+        "agentContainer": {
+          "description": "Template for the agent container of every agent. Values set on an agent's own container win.",
+          "$ref": "#/definitions/sh.kyno.kynomesh.v1alpha1.ContainerTemplate"
+        },
         "automountServiceAccountToken": {
           "description": "AutomountServiceAccountToken indicates whether a service account token should be automatically mounted.",
           "type": "boolean"

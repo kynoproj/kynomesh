@@ -18,9 +18,10 @@ the same collector to see one connected trace. With broker tracing off,
 
 ## Enable
 
-Set the OTLP endpoint in the env of both containers. The broker takes it from
-the AgentSet `brokerContainer` template. The agent takes it from its own
-`container.env`.
+Set the OTLP endpoint in the env of both containers. Set it once in the
+`.spec.templates.agent` templates, `brokerContainer` for the broker and
+`agentContainer` for the agent. An agent's own `container.env` wins on a name
+collision.
 
 ```yaml
 apiVersion: kynomesh.kyno.sh/v1alpha1
@@ -40,13 +41,15 @@ spec:
             value: parentbased_traceidratio
           - name: OTEL_TRACES_SAMPLER_ARG
             value: "0.1"
+      agentContainer:
+        env:
+          - name: OTEL_EXPORTER_OTLP_ENDPOINT
+            value: http://otel-collector.observability:4318
   agents:
     - name: my-agent
       container:
         image: my-agent:latest
         env:
-          - name: OTEL_EXPORTER_OTLP_ENDPOINT
-            value: http://otel-collector.observability:4318
           - name: OTEL_SERVICE_NAME
             value: my-agent
 ```

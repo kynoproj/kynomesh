@@ -22,8 +22,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/tools/events"
+	"k8s.io/utils/ptr"
 
 	kmv1 "github.com/kynoproj/kynomesh/pkg/apis/kynomesh/v1alpha1"
 )
@@ -205,6 +207,100 @@ func TestBuildAgentDeploys_InitContainerFieldMerge(t *testing.T) {
 	}
 	assert.Equal(t, "a", names["FROM_AGENT"], "per-agent init container env kept")
 	assert.Equal(t, "t", names["FROM_TEMPLATE"], "template init container env merged in, not dropped")
+}
+
+func TestBuildAgentDeploys_AgentContainerTemplateFillsUnsetFields(t *testing.T) {
+	r := NewReconciler(nil, mustScheme(t), nil, nil, &events.FakeRecorder{}, "test-image:latest", corev1.PullIfNotPresent)
+	as := newAgentSet("greeter", "alpha")
+	as.Spec.Templates = &kmv1.Templates{
+		AgentDeployTemplate: &kmv1.AgentDeployTemplate{
+			AgentContainer: &kmv1.ContainerTemplate{
+				ImagePullPolicy: corev1.PullAlways,
+				SecurityContext: &corev1.SecurityContext{RunAsUser: ptr.To[int64](1000)},
+				Env: []corev1.EnvVar{
+					{Name: "FROM_TEMPLATE", Value: "t"},
+					{Name: "SHARED", Value: "template"},
+				},
+				Resources: corev1.ResourceRequirements{
+					Limits: corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("500Mi")},
+				},
+			},
+		},
+	}
+	as.Spec.Agents[0].Container = &kmv1.Container{
+		Image: "agent:latest",
+		Env: []corev1.EnvVar{
+			{Name: "FROM_AGENT", Value: "a"},
+			{Name: "SHARED", Value: "agent"},
+		},
+	}
+
+	out, err := r.buildDesired(as)
+	require.NoError(t, err)
+	c := out["greeter-alpha"].Spec.Container
+	require.NotNil(t, c)
+
+	names := map[string]string{}
+	for _, e := range c.Env {
+		names[e.Name] = e.Value
+	}
+	assert.Equal(t, "a", names["FROM_AGENT"])
+	assert.Equal(t, "t", names["FROM_TEMPLATE"], "template env merged in")
+	assert.Equal(t, "agent", names["SHARED"], "per-agent env wins on name collision")
+	require.NotNil(t, c.ImagePullPolicy)
+	assert.Equal(t, corev1.PullAlways, *c.ImagePullPolicy)
+	require.NotNil(t, c.SecurityContext)
+	assert.Equal(t, "500Mi", c.Resources.Limits.Memory().String())
+}
+
+func TestBuildAgentDeploys_AgentContainerTemplatePerAgentWins(t *testing.T) {
+	r := NewReconciler(nil, mustScheme(t), nil, nil, &events.FakeRecorder{}, "test-image:latest", corev1.PullIfNotPresent)
+	as := newAgentSet("greeter", "alpha")
+	as.Spec.Templates = &kmv1.Templates{
+		AgentDeployTemplate: &kmv1.AgentDeployTemplate{
+			AgentContainer: &kmv1.ContainerTemplate{
+				ImagePullPolicy: corev1.PullAlways,
+				Resources: corev1.ResourceRequirements{
+					Limits: corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("500Mi")},
+				},
+			},
+		},
+	}
+	as.Spec.Agents[0].Container = &kmv1.Container{
+		Image:           "agent:latest",
+		ImagePullPolicy: ptr.To(corev1.PullNever),
+		Resources: corev1.ResourceRequirements{
+			Limits: corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("1Gi")},
+		},
+	}
+
+	out, err := r.buildDesired(as)
+	require.NoError(t, err)
+	c := out["greeter-alpha"].Spec.Container
+
+	require.NotNil(t, c.ImagePullPolicy)
+	assert.Equal(t, corev1.PullNever, *c.ImagePullPolicy)
+	assert.Equal(t, "1Gi", c.Resources.Limits.Memory().String())
+}
+
+func TestBuildAgentDeploys_AgentContainerTemplateDoesNotMutateAgentSet(t *testing.T) {
+	r := NewReconciler(nil, mustScheme(t), nil, nil, &events.FakeRecorder{}, "test-image:latest", corev1.PullIfNotPresent)
+	as := newAgentSet("greeter", "alpha", "beta")
+	for i := range as.Spec.Agents {
+		as.Spec.Agents[i].Container = &kmv1.Container{Image: "agent:latest"}
+	}
+	as.Spec.Templates = &kmv1.Templates{
+		AgentDeployTemplate: &kmv1.AgentDeployTemplate{
+			AgentContainer: &kmv1.ContainerTemplate{Env: []corev1.EnvVar{{Name: "FROM_TEMPLATE", Value: "t"}}},
+		},
+	}
+
+	_, err := r.buildDesired(as)
+	require.NoError(t, err)
+
+	for _, a := range as.Spec.Agents {
+		assert.Empty(t, a.Container.Env, "agent %s in the AgentSet spec must stay unchanged", a.Name)
+	}
 }
 
 func TestBuildAgentDeploys_TemplatePodFieldsApplied(t *testing.T) {

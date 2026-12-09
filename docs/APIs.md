@@ -1405,6 +1405,28 @@ Template for the AgentDeploy broker container
 
 </tr>
 
+<tr>
+
+<td>
+
+<code>agentContainer</code></br> <em>
+<a href="#kynomesh.kyno.sh/v1alpha1.ContainerTemplate">
+ContainerTemplate </a> </em>
+</td>
+
+<td>
+
+<em>(Optional)</em>
+<p>
+
+Template for the agent container of every agent. Values set on an
+agent’s own container win.
+</p>
+
+</td>
+
+</tr>
+
 </tbody>
 
 </table>

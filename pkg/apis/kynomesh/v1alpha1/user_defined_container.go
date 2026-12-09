@@ -52,3 +52,26 @@ type Container struct {
 	// +listMapKey=protocol
 	Ports []corev1.ContainerPort `json:"ports,omitempty" patchStrategy:"merge" patchMergeKey:"containerPort" protobuf:"bytes,13,rep,name=ports"`
 }
+
+// ApplyDefaultsFrom fills the receiver's unset fields from the template, so the
+// template acts as defaults that the container's own values override
+// (fill-if-unset), field by field.
+func (c *Container) ApplyDefaultsFrom(tmpl *ContainerTemplate) {
+	if tmpl == nil {
+		return
+	}
+	c.Resources.Requests = mergeResourceDefaults(c.Resources.Requests, tmpl.Resources.Requests)
+	c.Resources.Limits = mergeResourceDefaults(c.Resources.Limits, tmpl.Resources.Limits)
+	c.Resources.Claims = mergeResourceClaims(c.Resources.Claims, tmpl.Resources.Claims)
+	if c.ImagePullPolicy == nil && tmpl.ImagePullPolicy != "" {
+		policy := tmpl.ImagePullPolicy
+		c.ImagePullPolicy = &policy
+	}
+	if c.SecurityContext == nil {
+		c.SecurityContext = tmpl.SecurityContext
+	}
+	c.Env = mergeEnvDefaults(c.Env, tmpl.Env)
+	if len(c.EnvFrom) == 0 {
+		c.EnvFrom = tmpl.EnvFrom
+	}
+}
