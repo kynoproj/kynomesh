@@ -122,7 +122,7 @@ func newAgentContainer(ad *kmv1.AgentDeploy) corev1.Container {
 	c.StartupProbe = agentStartupProbe(startupSpec)
 	always := corev1.ContainerRestartPolicyAlways
 	c.RestartPolicy = &always
-	defaultServiceName(&c, ad.Name)
+	defaultOTelServiceName(&c, ad.Name)
 	return c
 }
 
@@ -230,16 +230,16 @@ func commonEnv(ad *kmv1.AgentDeploy) []corev1.EnvVar {
 	}
 }
 
-// defaultServiceName sets OTEL_SERVICE_NAME on c unless the user already chose
-// a name there, directly or as service.name in OTEL_RESOURCE_ATTRIBUTES, which
-// OTEL_SERVICE_NAME would override. It copies Env so the AgentDeploy spec is
-// not modified.
-func defaultServiceName(c *corev1.Container, name string) {
+// defaultOTelServiceName sets OTEL_SERVICE_NAME on c unless the user already
+// chose a name there, directly or as service.name in OTEL_RESOURCE_ATTRIBUTES,
+// which OTEL_SERVICE_NAME would override. It copies Env so the AgentDeploy spec
+// is not modified.
+func defaultOTelServiceName(c *corev1.Container, name string) {
 	for _, e := range c.Env {
 		if e.Name == envOTelServiceName {
 			return
 		}
-		if e.Name == envOTelResourceAttributes && hasServiceName(e.Value) {
+		if e.Name == envOTelResourceAttributes && hasOTelServiceName(e.Value) {
 			return
 		}
 	}
@@ -248,9 +248,9 @@ func defaultServiceName(c *corev1.Container, name string) {
 	c.Env = append(env, corev1.EnvVar{Name: envOTelServiceName, Value: name})
 }
 
-// hasServiceName reports whether a comma-separated OTEL_RESOURCE_ATTRIBUTES
+// hasOTelServiceName reports whether a comma-separated OTEL_RESOURCE_ATTRIBUTES
 // value sets service.name.
-func hasServiceName(attrs string) bool {
+func hasOTelServiceName(attrs string) bool {
 	for _, kv := range strings.Split(attrs, ",") {
 		if strings.HasPrefix(strings.TrimSpace(kv), "service.name=") {
 			return true
@@ -322,7 +322,7 @@ func newBrokerContainer(adName, image string, pullPolicy corev1.PullPolicy, enco
 	if tmpl != nil {
 		tmpl.ApplyToContainer(&c)
 	}
-	defaultServiceName(&c, adName+"-broker")
+	defaultOTelServiceName(&c, adName+"-broker")
 	kmv1.ApplyDefaultResourcesIfMissing(&c, defaultResources)
 	return c
 }
