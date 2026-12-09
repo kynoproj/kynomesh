@@ -1840,9 +1840,11 @@ AgentSet, and override them per-agent under <code>spec.agents</code>.</p>
 <p>The <code>.spec.templates.agent</code> field and all fields directly under it are optional.</p>
 <p><code>.spec.templates.agent</code> sets pod-level defaults (<code>nodeSelector</code>, <code>tolerations</code>,
 <code>affinity</code>, <code>serviceAccountName</code>, etc.) shared by every agent pod, plus a
-<code>brokerContainer</code> template applied to every agent's <strong>broker container</strong>. Any of
+<code>brokerContainer</code> template applied to every agent's <strong>broker container</strong> and an
+<code>agentContainer</code> template applied to every agent's <strong>agent container</strong>. Any of
 these fields set directly on an individual agent under <code>spec.agents</code> override
-the shared default for that agent.</p>
+the shared default for that agent. Env vars and resources merge by name, and the
+agent's own value wins on a collision.</p>
 <div class="highlight"><pre><span></span><code><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">kynomesh.kyno.sh/v1alpha1</span>
 <span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">AgentSet</span>
 <span class="nt">metadata</span><span class="p">:</span>
@@ -1870,6 +1872,14 @@ the shared default for that agent.</p>
 <span class="w">        </span><span class="nt">resources</span><span class="p">:</span>
 <span class="w">          </span><span class="nt">limits</span><span class="p">:</span>
 <span class="w">            </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">500Mi</span>
+<span class="w">      </span><span class="c1"># Agent container of every agent</span>
+<span class="w">      </span><span class="nt">agentContainer</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">env</span><span class="p">:</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">MY_AGENT_ENV_NAME</span>
+<span class="w">            </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-agent-env-value</span>
+<span class="w">        </span><span class="nt">resources</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">limits</span><span class="p">:</span>
+<span class="w">            </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1Gi</span>
 <span class="w">  </span><span class="nt">agents</span><span class="p">:</span>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">coordinator</span>
 <span class="w">      </span><span class="nt">container</span><span class="p">:</span>

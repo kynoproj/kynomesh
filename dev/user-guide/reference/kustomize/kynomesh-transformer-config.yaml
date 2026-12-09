@@ -48,6 +48,10 @@ nameReference:
         kind: AgentSet
       - path: spec/templates/agent/brokerContainer/envFrom/configMapRef/name
         kind: AgentSet
+      - path: spec/templates/agent/agentContainer/env/valueFrom/configMapKeyRef/name
+        kind: AgentSet
+      - path: spec/templates/agent/agentContainer/envFrom/configMapRef/name
+        kind: AgentSet
 
   - kind: Secret
     version: v1
@@ -87,6 +91,10 @@ nameReference:
       - path: spec/templates/agent/brokerContainer/env/valueFrom/secretKeyRef/name
         kind: AgentSet
       - path: spec/templates/agent/brokerContainer/envFrom/secretRef/name
+        kind: AgentSet
+      - path: spec/templates/agent/agentContainer/env/valueFrom/secretKeyRef/name
+        kind: AgentSet
+      - path: spec/templates/agent/agentContainer/envFrom/secretRef/name
         kind: AgentSet
       - path: spec/agents/imagePullSecrets/name
         kind: AgentSet
@@ -175,6 +183,8 @@ varReference:
   - path: spec/templates/agent/initContainer/env/value
     kind: AgentSet
   - path: spec/templates/agent/brokerContainer/env/value
+    kind: AgentSet
+  - path: spec/templates/agent/agentContainer/env/value
     kind: AgentSet
   - path: spec/agents/container/volumeMounts/mountPath
     kind: AgentSet
