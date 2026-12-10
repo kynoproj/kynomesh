@@ -816,3 +816,88 @@ func TestBuildPodSpec_EmptyBrokerPullPolicyLeavesFieldUnset(t *testing.T) {
 	initRuntime := initContainerByName(ps, kmv1.ContainerNameInitRuntime)
 	assert.Empty(t, initRuntime.ImagePullPolicy, "empty pull policy must leave kubelet default in effect")
 }
+
+func TestBuildPodSpec_DefaultServiceNames(t *testing.T) {
+	ad := newAgentDeploy("hello-a1", 1)
+	ad.Spec.Container = &kmv1.Container{Image: "agent:latest"}
+	ps := buildPodSpec(ad, testBrokerImage, "", corev1.ResourceRequirements{})
+
+	agent := initContainerByName(ps, kmv1.ContainerNameAgent)
+	got := findEnv(agent.Env, "OTEL_SERVICE_NAME")
+	require.NotNil(t, got)
+	assert.Equal(t, "hello-a1", got.Value)
+
+	got = findEnv(brokerFromSpec(t, ps).Env, "OTEL_SERVICE_NAME")
+	require.NotNil(t, got)
+	assert.Equal(t, "hello-a1-broker", got.Value)
+}
+
+func TestBuildPodSpec_ServiceNameOnlyOnAgentAndBroker(t *testing.T) {
+	ad := newAgentDeploy("hello-a1", 1)
+	ad.Spec.Container = &kmv1.Container{Image: "agent:latest"}
+	ad.Spec.Sidecars = []corev1.Container{{Name: "side", Image: "side:latest"}}
+	ad.Spec.InitContainers = []corev1.Container{{Name: "prep", Image: "prep:latest"}}
+	ps := buildPodSpec(ad, testBrokerImage, "", corev1.ResourceRequirements{})
+
+	for _, c := range append(append([]corev1.Container{}, ps.Containers...), ps.InitContainers...) {
+		switch c.Name {
+		case kmv1.ContainerNameAgent, kmv1.ContainerNameAgentBroker:
+		default:
+			assert.Nil(t, findEnv(c.Env, "OTEL_SERVICE_NAME"), "container %s", c.Name)
+		}
+	}
+}
+
+func TestBuildPodSpec_UserServiceNameWins(t *testing.T) {
+	ad := newAgentDeploy("hello-a1", 1)
+	ad.Spec.Container = &kmv1.Container{
+		Image: "agent:latest",
+		Env:   []corev1.EnvVar{{Name: "OTEL_SERVICE_NAME", Value: "my-agent"}},
+	}
+	ad.Spec.BrokerContainer = &kmv1.ContainerTemplate{
+		Env: []corev1.EnvVar{{Name: "OTEL_SERVICE_NAME", Value: "my-broker"}},
+	}
+	ps := buildPodSpec(ad, testBrokerImage, "", corev1.ResourceRequirements{})
+
+	agent := initContainerByName(ps, kmv1.ContainerNameAgent)
+	assert.Equal(t, []corev1.EnvVar{{Name: "OTEL_SERVICE_NAME", Value: "my-agent"}}, agent.Env[:1])
+	var count int
+	for _, e := range agent.Env {
+		if e.Name == "OTEL_SERVICE_NAME" {
+			count++
+		}
+	}
+	assert.Equal(t, 1, count, "no duplicate OTEL_SERVICE_NAME on the agent")
+
+	got := findEnv(brokerFromSpec(t, ps).Env, "OTEL_SERVICE_NAME")
+	require.NotNil(t, got)
+	assert.Equal(t, "my-broker", got.Value)
+}
+
+func TestBuildPodSpec_ServiceNameFromResourceAttributesWins(t *testing.T) {
+	// OTEL_SERVICE_NAME would override service.name in OTEL_RESOURCE_ATTRIBUTES.
+	ad := newAgentDeploy("hello-a1", 1)
+	ad.Spec.Container = &kmv1.Container{
+		Image: "agent:latest",
+		Env:   []corev1.EnvVar{{Name: "OTEL_RESOURCE_ATTRIBUTES", Value: "team=x,service.name=my-agent"}},
+	}
+	ad.Spec.BrokerContainer = &kmv1.ContainerTemplate{
+		Env: []corev1.EnvVar{{Name: "OTEL_RESOURCE_ATTRIBUTES", Value: "service.name=my-broker"}},
+	}
+	ps := buildPodSpec(ad, testBrokerImage, "", corev1.ResourceRequirements{})
+
+	assert.Nil(t, findEnv(initContainerByName(ps, kmv1.ContainerNameAgent).Env, "OTEL_SERVICE_NAME"))
+	assert.Nil(t, findEnv(brokerFromSpec(t, ps).Env, "OTEL_SERVICE_NAME"))
+}
+
+func TestBuildPodSpec_ServiceNameDoesNotMutateSpecEnv(t *testing.T) {
+	env := make([]corev1.EnvVar, 1, 4)
+	env[0] = corev1.EnvVar{Name: "FOO", Value: "bar"}
+	ad := newAgentDeploy("hello-a1", 1)
+	ad.Spec.Container = &kmv1.Container{Image: "agent:latest", Env: env}
+
+	buildPodSpec(ad, testBrokerImage, "", corev1.ResourceRequirements{})
+
+	assert.Equal(t, []corev1.EnvVar{{Name: "FOO", Value: "bar"}}, ad.Spec.Container.Env)
+	assert.Equal(t, corev1.EnvVar{}, env[:2][1], "backing array must stay untouched")
+}
