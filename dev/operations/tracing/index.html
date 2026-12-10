@@ -1906,9 +1906,6 @@ collision.</p>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-agent</span>
 <span class="w">      </span><span class="nt">container</span><span class="p">:</span>
 <span class="w">        </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-agent:latest</span>
-<span class="w">        </span><span class="nt">env</span><span class="p">:</span>
-<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">OTEL_SERVICE_NAME</span>
-<span class="w">            </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-agent</span>
 </code></pre></div>
 <p>Both sides read the standard OpenTelemetry environment variables. These are the
 ones that matter here:</p>
@@ -1938,11 +1935,35 @@ ones that matter here:</p>
 </tr>
 <tr>
 <td><code>OTEL_SERVICE_NAME</code></td>
-<td>Service name. The broker uses <code>kynomesh-broker</code> by default.</td>
+<td>Service name. The controller sets a default, see below. Set it in <code>env</code> to change it.</td>
 </tr>
 <tr>
 <td><code>OTEL_RESOURCE_ATTRIBUTES</code></td>
 <td>Extra resource attributes.</td>
+</tr>
+</tbody>
+</table>
+<p>The controller sets <code>OTEL_SERVICE_NAME</code> on the agent and broker containers of
+each agent unless you set it, or set <code>service.name</code> in
+<code>OTEL_RESOURCE_ATTRIBUTES</code>. For the AgentSet <code>hello</code> with agents <code>a1</code> and <code>a2</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Container</th>
+<th><code>a1</code></th>
+<th><code>a2</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>agent</td>
+<td><code>hello-a1</code></td>
+<td><code>hello-a2</code></td>
+</tr>
+<tr>
+<td>broker</td>
+<td><code>hello-a1-broker</code></td>
+<td><code>hello-a2-broker</code></td>
 </tr>
 </tbody>
 </table>
