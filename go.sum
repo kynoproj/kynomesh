@@ -78,8 +78,8 @@ github.com/go-openapi/codescan v0.36.7 h1:gMgv4Id3TbbYTsUbrp2IppCBsRRRWX5dnp3RfU
 github.com/go-openapi/codescan v0.36.7/go.mod h1:YgIddHoll7NG3EvgZ/9YSLKnZnMh2bAxzIWMFctlVXY=
 github.com/go-openapi/errors v0.22.9 h1:HI9+SyVYiRzyeBQGv0CbWbQa+u2S0nny7G7AhY+UMiM=
 github.com/go-openapi/errors v0.22.9/go.mod h1:R73q66sXP2smzAGgFOI4nqtusRK2xN5pYCjsij+KX58=
-github.com/go-openapi/inflect v1.0.1 h1:gqN2BW4CxqueOg9FO861a592OZKBNJ7GV1XE+gDI1DU=
-github.com/go-openapi/inflect v1.0.1/go.mod h1:lxYFcPUUAw+O6UXnm1tPRgWDTLnH/Rwz4xdKInO0ccA=
+github.com/go-openapi/inflect v1.0.2 h1:OxVGVQSQcSj2AzfUw4b0UEGjS5SzWtfs30ttXIHIgUI=
+github.com/go-openapi/inflect v1.0.2/go.mod h1:lxYFcPUUAw+O6UXnm1tPRgWDTLnH/Rwz4xdKInO0ccA=
 github.com/go-openapi/jsonpointer v1.0.3 h1:iEtrz/inxw+0za5lr10whyxplQdwJruNoQAFA6Sogso=
 github.com/go-openapi/jsonpointer v1.0.3/go.mod h1:rf2X/7HDNST8NkSpeV5gTOJeCZXwcIHyVbr5CPiWSDU=
 github.com/go-openapi/jsonreference v1.0.3 h1:5rDbq+JsjCv6/nUDDJt83nLZoADI4w03uvHXer+4aYQ=
